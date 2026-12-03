@@ -74,6 +74,8 @@ async def preview(
     document = await deps.db.get_document(doc_id)
     if document is None:
         raise HTTPException(status_code=404, detail="not found")
+    if document["tenant_id"] != user["tenant"] and document["scope"] != "org":
+        raise HTTPException(status_code=403, detail="forbidden")
     try:
         data = deps.transfer.read_preview(document["tenant_id"], doc_id, name)
     except FileNotFoundError:
