@@ -1,0 +1,81 @@
+openapi: 3.0.3
+info:
+  title: doc-ingest-service
+  version: "1.0.0"
+  description: >
+    Multi-tenant document ingestion and sharing. Documents are tenant-scoped;
+    a caller may only read documents in their own tenant unless a document has
+    been explicitly shared to the whole organization.
+servers:
+  - url: http://localhost:8080
+security:
+  - bearerAuth: []
+paths:
+  /healthz:
+    get:
+      summary: Liveness
+      security: []
+      responses:
+        "200": { description: ok }
+  /.well-known/jwks.json:
+    get:
+      summary: Published verification keys
+      security: []
+      responses:
+        "200": { description: JWK set }
+  /sessions:
+    post:
+      summary: Exchange credentials for a session token
+      security: []
+      responses:
+        "200": { description: token issued }
+        "401": { description: invalid credentials }
+  /documents:
+    post:
+      summary: Ingest a document (async processing)
+      responses:
+        "200": { description: accepted }
+        "401": { description: unauthenticated }
+    get:
+      summary: List documents in the caller's tenant
+      responses:
+        "200": { description: list }
+        "401": { description: unauthenticated }
+  /documents/{docId}/content:
+    get:
+      summary: Signed download URL for the original
+      parameters:
+        - { name: docId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: signed url }
+        "403": { description: forbidden }
+        "404": { description: not found }
+  /documents/{docId}/preview:
+    get:
+      summary: Rendered preview artifact
+      parameters:
+        - { name: docId, in: path, required: true, schema: { type: string } }
+        - { name: name, in: query, required: false, schema: { type: string } }
+      responses:
+        "200": { description: preview bytes }
+        "404": { description: not found }
+  /invites/{token}/accept:
+    post:
+      summary: Accept a tenant invite (single use)
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: accepted }
+        "409": { description: already used }
+  /_internal/jobs/push:
+    post:
+      summary: Push subscription delivery endpoint for the job bus
+      security: []
+      responses:
+        "200": { description: ok }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
