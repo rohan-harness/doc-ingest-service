@@ -1,6 +1,7 @@
 """Document ingest, listing, download and preview."""
 
 import base64
+import re
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -13,6 +14,13 @@ router = APIRouter()
 
 def _new_doc_id() -> str:
     return "doc_" + secrets.token_hex(8)
+
+
+# Rendered preview artifact names are produced by the worker and are plain
+# filenames (no path separators, no traversal). Restricting `name` to this
+# shape stops attacker-controlled absolute paths or `../` sequences from
+# reaching the filesystem layer.
+_PREVIEW_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
 @router.post("/documents")
@@ -71,6 +79,8 @@ async def preview(
     user: dict = Depends(current_user),
     deps: Deps = Depends(get_deps),
 ) -> Response:
+    if not _PREVIEW_NAME_RE.match(name) or ".." in name:
+        raise HTTPException(status_code=400, detail="invalid preview name")
     document = await deps.db.get_document(doc_id)
     if document is None:
         raise HTTPException(status_code=404, detail="not found")
