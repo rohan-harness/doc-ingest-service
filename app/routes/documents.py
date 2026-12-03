@@ -33,11 +33,26 @@ async def upload(
         doc_id, user["tenant"], user["sub"], body.title, object_name
     )
 
-    # Hand the document off to async processing. The job carries the ingesting
-    # actor's context so the worker can apply the requested sharing.
+    # Apply the requested sharing synchronously, while the authenticated user
+    # context is still available. Broadening a document to the whole
+    # organization is a privileged action, so it is only honored when the
+    # authenticated caller's verified role is admin. The async worker is not
+    # trusted to make this decision, because its message envelope is not
+    # authenticated end-to-end and its attributes are attacker-controllable.
+    requested_scope = body.scope
+    if requested_scope == "org":
+        if user.get("role") == "admin":
+            await deps.db.set_document_scope(doc_id, "org")
+        # Non-admin callers silently fall back to the insert default ('private').
+    elif requested_scope in ("private", "tenant"):
+        await deps.db.set_document_scope(doc_id, requested_scope)
+
+    # Hand the document off to async processing (preview rendering). Privilege
+    # decisions are not delegated to the worker, so no actor role or scope is
+    # forwarded on the message.
     deps.bus.publish(
-        {"doc_id": doc_id, "scope": body.scope},
-        {"doc_id": doc_id, "tenant_id": user["tenant"], "actor_role": user["role"]},
+        {"doc_id": doc_id},
+        {"doc_id": doc_id, "tenant_id": user["tenant"]},
     )
     return {"id": doc_id, "status": "accepted"}
 
