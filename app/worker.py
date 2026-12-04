@@ -12,7 +12,6 @@ async def handle(deps, attributes: dict, payload: dict) -> None:
     if not doc_id:
         return
 
-    actor_role = attributes.get("actor_role", "member")
     requested_scope = payload.get("scope", "private")
 
     document = await deps.db.get_document(doc_id)
@@ -26,8 +25,11 @@ async def handle(deps, attributes: dict, payload: dict) -> None:
     )
 
     # Apply the sharing the enqueuing actor asked for. Broadening a document to
-    # the whole organization is a privileged action, so it is only honored when
-    # the job was enqueued by an admin actor.
+    # the whole organization is a privileged action; the role must be
+    # re-derived from the authoritative DB record of the document's owner
+    # rather than trusted from untrusted message attributes.
+    owner = await deps.db.get_user(document["owner_id"])
+    actor_role = (owner or {}).get("role", "member")
     if requested_scope == "org" and actor_role == "admin":
         await deps.db.set_document_scope(doc_id, "org")
     elif requested_scope in ("private", "tenant"):

@@ -42,7 +42,11 @@ class Settings:
         # --- async job bus ---
         self.bus_project = _req("BUS_PROJECT")
         self.bus_topic = _opt("BUS_TOPIC", "ingest-jobs")
-        self.bus_push_audience = _opt("BUS_PUSH_AUD")  # expected OIDC audience
+        # Push subscription authentication: both the expected OIDC audience and
+        # the service account email used by the push subscription are required.
+        # Without these the push endpoint cannot authenticate its caller.
+        self.bus_push_audience = _req("BUS_PUSH_AUD")  # expected OIDC audience
+        self.bus_push_sa = _req("BUS_PUSH_SA")  # expected OIDC email
 
         # --- metadata store ---
         self.meta_dsn = _req("META_DSN")
