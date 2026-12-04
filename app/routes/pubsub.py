@@ -11,13 +11,17 @@ import json
 from fastapi import APIRouter, Depends, Request
 
 from .. import worker
-from ..deps import Deps, get_deps
+from ..deps import Deps, get_deps, verify_push_caller
 
 router = APIRouter()
 
 
 @router.post("/_internal/jobs/push")
-async def jobs_push(request: Request, deps: Deps = Depends(get_deps)) -> dict:
+async def jobs_push(
+    request: Request,
+    deps: Deps = Depends(get_deps),
+    _caller: dict = Depends(verify_push_caller),
+) -> dict:
     envelope = await request.json()
     message = envelope.get("message", {}) or {}
     attributes = message.get("attributes", {}) or {}
