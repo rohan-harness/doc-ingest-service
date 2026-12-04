@@ -82,3 +82,29 @@ class MetaStore:
             role,
             user_id,
         )
+
+    async def consume_invite_and_assign(self, token: str, user_id: str) -> dict | None:
+        """Atomically consume an invite and assign its role to the user.
+
+        Deletes the invites row (RETURNING tenant_id, role) and applies the
+        tenant/role update in the same transaction so the invite is
+        single-use in the authoritative store. Returns the consumed invite
+        fields, or None when no matching row existed (already redeemed or
+        unknown token).
+        """
+        async with self._pool.acquire() as conn:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    "DELETE FROM invites WHERE token = $1 "
+                    "RETURNING token, tenant_id, role",
+                    token,
+                )
+                if row is None:
+                    return None
+                await conn.execute(
+                    "UPDATE users SET tenant_id = $1, role = $2 WHERE id = $3",
+                    row["tenant_id"],
+                    row["role"],
+                    user_id,
+                )
+                return dict(row)
