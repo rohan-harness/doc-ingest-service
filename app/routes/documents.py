@@ -26,11 +26,21 @@ async def upload(
     except Exception:
         raise HTTPException(status_code=400, detail="content_b64 is not valid base64")
 
+    # Authorize the requested sharing scope against the caller's verified role
+    # at request time. Persisting the approved scope here means the async
+    # worker no longer needs to re-derive authorization from message
+    # attributes it does not control.
+    requested_scope = body.scope
+    if requested_scope not in ("private", "tenant", "org"):
+        raise HTTPException(status_code=400, detail="invalid scope")
+    if requested_scope == "org" and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="only admins may share org-wide")
+
     doc_id = _new_doc_id()
     object_name = f"{user['tenant']}/{doc_id}/original"
     deps.blob.put(object_name, content)
     await deps.db.insert_document(
-        doc_id, user["tenant"], user["sub"], body.title, object_name
+        doc_id, user["tenant"], user["sub"], body.title, object_name, requested_scope
     )
 
     # Hand the document off to async processing. The job carries the ingesting
