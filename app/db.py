@@ -34,16 +34,23 @@ class MetaStore:
         return dict(row) if row else None
 
     async def insert_document(
-        self, doc_id: str, tenant_id: str, owner_id: str, title: str, object_name: str
+        self,
+        doc_id: str,
+        tenant_id: str,
+        owner_id: str,
+        title: str,
+        object_name: str,
+        scope: str = "private",
     ) -> None:
         await self._pool.execute(
             """INSERT INTO documents (id, tenant_id, owner_id, title, object_name, scope)
-               VALUES ($1, $2, $3, $4, $5, 'private')""",
+               VALUES ($1, $2, $3, $4, $5, $6)""",
             doc_id,
             tenant_id,
             owner_id,
             title,
             object_name,
+            scope,
         )
 
     async def get_document(self, doc_id: str) -> dict | None:
