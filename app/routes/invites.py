@@ -23,11 +23,14 @@ async def accept_invite(
     if await deps.cache.is_marked(marker):
         raise HTTPException(status_code=409, detail="invite already used")
 
-    invite = await deps.db.get_invite(token)
+    invite = await deps.db.consume_invite_and_assign(token, user["sub"])
     if invite is None:
+        # Either the token was never valid or the invite row has already been
+        # consumed (atomic DELETE in consume_invite_and_assign). The database
+        # is the source of truth, so treat both the same way the Redis
+        # marker short-circuit above does.
         raise HTTPException(status_code=404, detail="unknown invite")
 
-    await deps.db.assign_role(user["sub"], invite["tenant_id"], invite["role"])
     await deps.cache.mark(marker)
 
     return {
